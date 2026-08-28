@@ -341,6 +341,36 @@ pass "default agent selects and opens every supported provider and alias"
   fail "default agent stores its selection in Omarchy user config"
 pass "default agent stores its selection in Omarchy user config"
 
+# An agent Omarchy does not distribute has no mise package: selecting it must
+# neither activate one nor offer an installation, and a missing command is a
+# plain error rather than an install terminal.
+: >"$mise_log"
+: >"$agent_open_log"
+: >"$terminal_log"
+omarchy-default-agent egirl
+[[ $(omarchy-default-agent) == "egirl" ]] || fail "default agent selects an agent it does not distribute"
+[[ ! -s $mise_log ]] || fail "selecting an undistributed agent skips mise entirely"
+[[ ! -s $terminal_log ]] || fail "selecting an undistributed agent offers no installation"
+mapfile -d '' -t agent_open_args <"$agent_open_log"
+[[ ${#agent_open_args[@]} == 1 && ${agent_open_args[0]} == "omarchy-agent" ]] ||
+  fail "default agent opens an undistributed agent after selecting it"
+pass "default agent selects an undistributed agent without mise"
+
+OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent pi
+: >"$agent_open_log"
+: >"$terminal_log"
+export OMARCHY_TEST_MISSING_COMMAND=egirl
+if omarchy-default-agent egirl >"$test_tmp/undistributed-output" 2>&1; then
+  fail "default agent rejects an undistributed agent that is not installed"
+fi
+unset OMARCHY_TEST_MISSING_COMMAND
+grep -Fq "is not installed" "$test_tmp/undistributed-output" ||
+  fail "default agent explains that an undistributed agent installs itself"
+[[ ! -s $terminal_log ]] || fail "a missing undistributed agent opens no installer"
+[[ ! -s $agent_open_log ]] || fail "a missing undistributed agent opens nothing"
+[[ $(omarchy-default-agent) == "pi" ]] || fail "a missing undistributed agent preserves the selection"
+pass "default agent refuses an undistributed agent that is not installed"
+
 OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent pi
 : >"$notification_history"
 : >"$agent_open_log"
@@ -464,6 +494,7 @@ assert_launch crush crush run "Review this project"
 assert_launch grok grok --permission-mode bypassPermissions -- "Review this project"
 assert_launch agy agy --dangerously-skip-permissions --prompt-interactive "Review this project"
 assert_launch copilot copilot --allow-all --interactive "Review this project"
+assert_launch egirl egirl cli -m "Review this project"
 pass "agent launcher adapts initial prompts for every supported agent"
 
 assert_bypass pi pi
@@ -476,6 +507,7 @@ assert_bypass crush crush --yolo
 assert_bypass grok grok --permission-mode bypassPermissions
 assert_bypass agy agy --dangerously-skip-permissions
 assert_bypass copilot copilot --allow-all
+assert_bypass egirl egirl cli
 pass "agent launcher skips permission prompts for every supported agent"
 
 printf '%s\n' "opencode" >"$agent_file"

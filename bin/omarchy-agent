@@ -52,7 +52,7 @@ if omarchy-cmd-missing "$agent"; then
 fi
 
 # Agents launched from the keybinding or menu run unattended, so each one starts
-# with its own spelling of "don't stop to ask". Pi and Ori have none to skip.
+# with its own spelling of "don't stop to ask". Pi, Ori and egirl have none to skip.
 case "$agent" in
 opencode)
   command=(opencode --auto)
@@ -100,6 +100,13 @@ ori)
 pi)
   command=(pi)
   [[ -n ${prompt:-} ]] && command+=("$prompt")
+  ;;
+egirl)
+  # No approval flag to skip: egirl arbitrates her own tool calls through the
+  # permission supervisor configured in egirl.toml. `-m` is one headless turn
+  # that prints and exits, like `crush run`, so it is the prompt form.
+  command=(egirl cli)
+  [[ -n ${prompt:-} ]] && command+=(-m "$prompt")
   ;;
 *)
   echo "Unsupported default agent: $agent" >&2
